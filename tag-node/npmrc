@@ -1,2 +1,3 @@
 prefix=${HOME}/.npm-packages
 fund=false
+//registry.npmjs.org/:_authToken=${NPM_TOKEN}
