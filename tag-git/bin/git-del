@@ -1,5 +1,5 @@
 #!/bin/bash
-# Delete branch locally and remotely. Used by `git mm`
+# Delete a branch locally and/or on origin, wherever it exists. Used by `git mm`
 
 set -e
 
@@ -9,5 +9,34 @@ else
   branch="$1"
 fi
 
-git branch -D "$branch"
-git push origin :"$branch"
+found=
+
+# Local goes first: if git refuses (e.g. the branch is checked out), the
+# remote copy is left alone.
+if git show-ref --verify --quiet "refs/heads/$branch"; then
+  git branch -D "$branch"
+  found=1
+fi
+
+if git remote get-url origin >/dev/null 2>&1; then
+  # Ask origin itself, since remote-tracking refs can be stale.
+  # ls-remote --exit-code returns 2 for "no such branch"; anything else
+  # non-zero means origin couldn't be reached.
+  status=0
+  git ls-remote --exit-code origin "refs/heads/$branch" >/dev/null || status=$?
+
+  if [[ $status == 0 ]]; then
+    git push origin --delete "refs/heads/$branch"
+    found=1
+  elif [[ $status != 2 ]]; then
+    exit "$status"
+  elif git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+    git branch -dr "origin/$branch"
+    found=1
+  fi
+fi
+
+if [[ -z $found ]]; then
+  echo "error: branch '$branch' not found locally or on origin" >&2
+  exit 1
+fi
